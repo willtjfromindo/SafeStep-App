@@ -1,0 +1,2570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SafeStep - Location Sharing</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="/styles/main.css">
+  
+  <!-- JavaScript Modules -->
+  <script src="/scripts/utils.js"></script>
+  <script src="/scripts/map.js"></script>
+  
+  <!-- Google Maps API -->
+  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAZBWhNrRIQnu_Vg_lx2itJe4Aa9HayxoI&libraries=visualization,places&callback=initMap" async defer></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#3B82F6',
+            safe: '#10B981',
+            warning: '#F59E0B',
+            danger: '#EF4444',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  
+  <style>
+    /* Custom animations */
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .animate-pulse-slow {
+      animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    
+    .animate-fade-in {
+      animation: fadeIn 0.3s ease-out;
+    }
+    
+    /* Danger dot pulse */
+    .danger-dot {
+      animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    
+    /* Ensure map fills space */
+    #map {
+      position: relative;
+    }
+    
+    /* Icon button hover states */
+    .icon-btn:hover {
+      transform: scale(1.05);
+    }
+    
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Mobile Responsiveness */
+    @media (max-width: 768px) {
+    #sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        height: 100vh;
+        transform: translateX(-100%);
+        box-shadow: 4px 0 20px rgba(0, 0, 0, 0.3);
+      }
+
+      #sidebar.mobile-open {
+        transform: translateX(0);
+      }
+
+      #map {
+        width: 100%;
+      }
+
+      .mobile-menu-toggle {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        z-index: 1001;
+        background: white;
+        border: none;
+        padding: 12px;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        cursor: pointer;
+        font-size: 20px;
+      }
+
+      .mobile-overlay {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 999;
+      }
+
+      .mobile-overlay.active {
+        display: block;
+      }
+    }
+
+    @media (min-width: 769px) {
+      .mobile-menu-toggle {
+        display: none;
+      }
+      .mobile-overlay {
+        display: none;
+      }
+    }
+
+    #sidebar h1 {
+      font-size: 28px;
+      color: #8B4513;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    .app-logo {
+      height: 90px;
+      max-width: 300px;
+      margin: 10px 0 15px 0;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+      border-radius: 20px;
+    }
+
+    .app-logo:hover {
+      transform: scale(1.05);
+    }
+
+    .logo-container {
+      text-align: center;
+      padding: 10px 0;
+    }
+
+    #sidebar .subtitle {
+      color: #A0522D;
+      font-size: 14px;
+      margin-bottom: 32px;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 20px;
+      color: #666;
+      font-size: 14px;
+    }
+
+    .member-card {
+      background: linear-gradient(135deg, #D2B48C 0%, #BC9A6A 100%);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+      color: white;
+      box-shadow: 0 4px 12px rgba(139, 69, 19, 0.3);
+      transition: transform 0.2s;
+    }
+
+    .member-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(139, 69, 19, 0.4);
+    }
+
+    /* Demo user special styling - keep blue */
+    .member-card.demo-user {
+      background: #3b82f6;
+      color: #ffffff;
+      border-color: #2563eb;
+    }
+
+    .member-card.demo-user:hover {
+      border-color: #1d4ed8;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+    }
+
+    .member-card.orange {
+      background: linear-gradient(135deg, #CD853F 0%, #B8860B 100%);
+      box-shadow: 0 4px 12px rgba(184, 134, 11, 0.4);
+    }
+
+    .member-card.orange:hover {
+      box-shadow: 0 6px 16px rgba(184, 134, 11, 0.5);
+    }
+
+    .member-name {
+      font-size: 20px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .member-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .member-location {
+      font-size: 14px;
+      opacity: 0.9;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .location-icon {
+      font-size: 16px;
+    }
+
+    .risk-score {
+      background: rgba(255, 255, 255, 0.2);
+      padding: 16px;
+      border-radius: 12px;
+      margin-top: 16px;
+    }
+
+    .member-card.demo-user .risk-score {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .risk-score-number {
+      font-size: 48px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      line-height: 1;
+    }
+
+    /* Risk Color Scale */
+    .risk-score-number.safe {
+      color: #4CAF50; /* Green */
+    }
+
+    .risk-score-number.low {
+      color: #8BC34A; /* Light Green */
+    }
+
+    .risk-score-number.moderate {
+      color: #FFC107; /* Yellow */
+    }
+
+    .risk-score-number.high {
+      color: #FF9800; /* Orange */
+    }
+
+    .risk-score-number.danger {
+      color: #F44336; /* Red */
+    }
+
+    .risk-level {
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-top: 4px;
+    }
+
+    /* Risk Progress Bar */
+    .risk-progress {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.3);
+      border-radius: 4px;
+      margin-top: 12px;
+      overflow: hidden;
+    }
+
+    .risk-progress-bar {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.5s ease, background 0.5s ease;
+    }
+
+    .risk-progress-bar.safe {
+      background: linear-gradient(90deg, #4CAF50, #8BC34A);
+    }
+
+    .risk-progress-bar.low {
+      background: linear-gradient(90deg, #8BC34A, #FFC107);
+    }
+
+    .risk-progress-bar.moderate {
+      background: linear-gradient(90deg, #FFC107, #FF9800);
+    }
+
+    .risk-progress-bar.high {
+      background: linear-gradient(90deg, #FF9800, #F44336);
+    }
+
+    .risk-progress-bar.danger {
+      background: linear-gradient(90deg, #F44336, #B71C1C);
+    }
+
+    .danger-info-btn {
+      background: none;
+      border: none;
+      color: white;
+      cursor: pointer;
+      margin-left: 8px;
+      font-size: 14px;
+      padding: 2px 4px;
+      opacity: 0.8;
+      transition: opacity 0.2s;
+    }
+
+    .danger-info-btn:hover {
+      opacity: 1;
+      transform: scale(1.1);
+    }
+
+    .danger-explanation {
+      margin-top: 10px;
+      padding: 12px;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.6;
+      display: none;
+    }
+
+    .danger-explanation.show {
+      display: block;
+      animation: slideDown 0.3s ease;
+    }
+
+    @keyframes slideDown {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .risk-details {
+      font-size: 12px;
+      opacity: 0.9;
+      margin-top: 8px;
+    }
+
+
+    .legend {
+      margin-top: 32px;
+      padding-top: 24px;
+      border-top: 1px solid #e0e0e0;
+    }
+
+    .legend h3 {
+      font-size: 14px;
+      color: #999;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+      font-size: 14px;
+      color: #666;
+    }
+
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    .dot-purple {
+      background: #667eea;
+    }
+
+    .dot-pink {
+      background: #f5576c;
+    }
+
+    /* Custom marker styles */
+    .custom-marker {
+      background: transparent;
+      border: none;
+    }
+
+    .marker-pin {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      border: 3px solid white;
+    }
+
+    .marker-purple {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    .marker-pink {
+      background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    }
+
+    .marker-green {
+      background: linear-gradient(135deg, #56ab2f 0%, #a8e063 100%);
+    }
+
+
+    .dot-green {
+      background: #56ab2f;
+    }
+
+    /* Collapsible Section Styles */
+    .section {
+      margin-bottom: 24px;
+      border-bottom: 1px solid #e0e0e0;
+      padding-bottom: 20px;
+    }
+
+    /* Improved spacing for member cards */
+    .member-card {
+      margin-bottom: 20px;
+    }
+
+    /* Add Location Section spacing */
+    .add-location-section {
+      margin-top: 32px;
+      padding-top: 24px;
+      border-top: 2px solid #e0e0e0;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 8px;
+      cursor: pointer;
+      background: #f9f9f9;
+      border-radius: 8px;
+      transition: background 0.2s;
+      user-select: none;
+    }
+
+    .section-header:hover {
+      background: #F0E6D2;
+    }
+
+    .arrow {
+      font-size: 14px;
+      transition: transform 0.3s;
+      display: inline-block;
+    }
+
+    .arrow.collapsed {
+      transform: rotate(-90deg);
+    }
+
+    .section-title {
+      font-weight: 600;
+      font-size: 14px;
+      flex: 1;
+      color: #333;
+    }
+
+    .count {
+      color: #999;
+      font-size: 13px;
+    }
+
+    .section-content {
+      max-height: 2000px;
+      overflow: hidden;
+      transition: max-height 0.3s ease-out, opacity 0.3s ease-out;
+      opacity: 1;
+    }
+
+    .section-content.collapsed {
+      max-height: 0;
+      opacity: 0;
+    }
+
+    /* Blue Location Card Styles */
+    .location-card {
+      background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+      color: white;
+      border-radius: 12px;
+      padding: 16px;
+      margin: 12px 0;
+      box-shadow: 0 4px 12px rgba(30, 60, 114, 0.4);
+      transition: transform 0.2s;
+      position: relative;
+    }
+
+    .location-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(30, 60, 114, 0.5);
+    }
+
+
+    .location-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 12px;
+    }
+
+    .location-name {
+      font-size: 16px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .location-name-text {
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+
+    .location-name-text:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .location-name-input {
+      background: rgba(255, 255, 255, 0.9);
+      color: #1e3c72;
+      border: 2px solid white;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 16px;
+      font-weight: 600;
+      width: 100%;
+      max-width: 200px;
+    }
+
+    .location-name-input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .remove-btn {
+      background: rgba(255, 255, 255, 0.2);
+      color: white;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      padding: 4px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: background 0.2s;
+    }
+
+    .remove-btn:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .location-risk {
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+
+    .location-details {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: #999;
+      padding: 32px 16px;
+      font-size: 14px;
+      font-style: italic;
+    }
+
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .add-location-section {
+      margin-top: 24px;
+    }
+
+    #search-box {
+      margin-top: 12px;
+      padding: 12px;
+      background: #f9f9f9;
+      border-radius: 8px;
+    }
+
+    #search-box input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+
+    #search-box button {
+      padding: 8px 16px;
+      margin-right: 8px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    #search-box button:first-of-type {
+      background: #667eea;
+      color: white;
+    }
+
+    #search-box button:last-of-type {
+      background: #e0e0e0;
+      color: #333;
+    }
+
+    #map-click-hint {
+      margin-top: 12px;
+      padding: 12px;
+      background: #e3f2fd;
+      border-left: 4px solid #2196f3;
+      border-radius: 4px;
+      color: #1976d2;
+      font-size: 13px;
+    }
+
+    .dot-blue {
+      background: #2a5298;
+    }
+
+    /* Family Modal Styles */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 9998;
+      backdrop-filter: blur(4px);
+    }
+
+    .modal {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      z-index: 9999;
+      width: 90%;
+      max-width: 500px;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      padding: 24px 24px 16px 24px;
+      border-bottom: 1px solid #e0e0e0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-header h2 {
+      font-size: 20px;
+      color: #333;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-close {
+      background: #f0f0f0;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s;
+    }
+
+    .modal-close:hover {
+      background: #e0e0e0;
+    }
+
+    .modal-body {
+      padding: 24px;
+    }
+
+    .family-code-section {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 24px;
+      text-align: center;
+    }
+
+    .family-code-section h3 {
+      font-size: 14px;
+      margin-bottom: 12px;
+      opacity: 0.9;
+    }
+
+    .family-code-section .code {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: 4px;
+      margin-bottom: 12px;
+    }
+
+    .family-code-section button {
+      background: rgba(255,255,255,0.2);
+      border: 2px solid white;
+      color: white;
+      padding: 8px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .family-code-section button:hover {
+      background: rgba(255,255,255,0.3);
+    }
+
+    .modal-section {
+      margin-bottom: 24px;
+    }
+
+    .modal-section h3 {
+      font-size: 14px;
+      color: #999;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+    }
+
+    .family-member-item {
+      background: #f9f9f9;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .family-member-item .icon {
+      font-size: 24px;
+    }
+
+    .family-member-item .info {
+      flex: 1;
+    }
+
+    .family-member-item .name {
+      font-weight: 600;
+      color: #333;
+      font-size: 14px;
+    }
+
+    .family-member-item .status {
+      font-size: 12px;
+      color: #999;
+    }
+
+    .modal-hint {
+      background: #e3f2fd;
+      padding: 12px;
+      border-radius: 8px;
+      color: #1976d2;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    /* Heatmap Toggle Button - Compact */
+    .heatmap-toggle {
+      margin-top: 8px;
+      padding: 8px 12px;
+      background: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 100%);
+      border: none;
+      border-radius: 6px;
+      color: white;
+      font-weight: 500;
+      font-size: 12px;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(255, 107, 107, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.2s ease;
+      width: 100%;
+    }
+
+    .heatmap-toggle:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(255, 107, 107, 0.4);
+    }
+
+    .heatmap-toggle.active {
+      background: linear-gradient(135deg, #4CAF50 0%, #66BB6A 100%);
+      box-shadow: 0 2px 8px rgba(76, 175, 80, 0.3);
+    }
+
+    .heatmap-toggle span {
+      font-size: 12px;
+    }
+
+    .button-group {
+      margin-top: 16px;
+    }
+
+    .button-group-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #8B4513;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .toggle-text {
+      display: none; /* Hide text, we'll use visual switch */
+    }
+
+    /* Visual Toggle Switch */
+    .toggle-switch {
+      width: 44px;
+      height: 24px;
+      background: rgba(255, 255, 255, 0.3);
+      border-radius: 12px;
+      position: relative;
+      transition: background 0.3s ease;
+      flex-shrink: 0;
+    }
+
+    .toggle-switch.active {
+      background: rgba(255, 255, 255, 0.9);
+    }
+
+    .toggle-switch::after {
+      content: '';
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: white;
+      top: 3px;
+      left: 3px;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    .toggle-switch.active::after {
+      transform: translateX(20px);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Incident Details List */
+    .incidents-list {
+      margin-top: 12px;
+      padding: 12px;
+      background: #fff;
+      border-radius: 6px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .incident-item {
+      padding: 10px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .incident-item:last-child {
+      border-bottom: none;
+    }
+
+    .incident-title {
+      font-weight: 600;
+      color: #333;
+      font-size: 13px;
+      margin-bottom: 4px;
+      line-height: 1.4;
+    }
+
+    .incident-description {
+      color: #666;
+      font-size: 12px;
+      line-height: 1.4;
+      margin-bottom: 6px;
+    }
+
+    .incident-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #999;
+    }
+
+    .incident-source {
+      font-weight: 500;
+    }
+
+    .incident-time {
+      font-style: italic;
+    }
+
+
+        /* Danger explanation dropdown styles */
+        .danger-explanation {
+            position: fixed;
+            background: linear-gradient(135deg, #ff6b6b 0%, #ffa500 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+            z-index: 99999;
+            opacity: 0;
+            pointer-events: none;
+            white-space: normal;
+            max-width: 350px;
+            min-width: 250px;
+        }
+
+        .danger-explanation.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .danger-explanation h4 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .danger-explanation p {
+            margin: 5px 0;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .danger-explanation ul {
+            margin: 5px 0;
+            padding-left: 15px;
+        }
+
+        .danger-explanation li {
+            margin: 3px 0;
+            font-size: 12px;
+        }
+
+        .danger-explanation .loading {
+            text-align: center;
+            font-style: italic;
+        }
+
+        .danger-explanation .error {
+            color: #ffeb3b;
+            font-style: italic;
+        }
+
+
+    /* Tooltip Styles */
+    .tooltip-container {
+      position: relative;
+      display: inline-block;
+    }
+
+    .tooltip-icon {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.1);
+      color: #666;
+      text-align: center;
+      font-size: 11px;
+      line-height: 16px;
+      cursor: help;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .tooltip {
+      visibility: hidden;
+      opacity: 0;
+      position: absolute;
+      bottom: 125%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #333;
+      color: white;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      white-space: nowrap;
+      z-index: 10000;
+      transition: opacity 0.3s, visibility 0.3s;
+      pointer-events: none;
+      max-width: 250px;
+      white-space: normal;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .tooltip::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 5px solid transparent;
+      border-top-color: #333;
+    }
+
+    .tooltip-container:hover .tooltip {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    /* Loading Skeleton */
+    .skeleton {
+      background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+      background-size: 200% 100%;
+      animation: loading 1.5s infinite;
+      border-radius: 8px;
+    }
+
+    @keyframes loading {
+      0% {
+        background-position: 200% 0;
+      }
+      100% {
+        background-position: -200% 0;
+      }
+    }
+
+    .skeleton-card {
+      height: 120px;
+      margin-bottom: 16px;
+    }
+
+    /* Toast Notifications */
+    .toast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: #333;
+      color: white;
+      padding: 16px 24px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      z-index: 10000;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transform: translateY(-100px);
+      opacity: 0;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+      max-width: 400px;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    
+    #toast-container {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 10000;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .toast.success {
+      background: #4CAF50;
+    }
+
+    .toast.error {
+      background: #F44336;
+    }
+
+    .toast.info {
+      background: #2196F3;
+    }
+
+    .toast-icon {
+      font-size: 20px;
+    }
+
+    /* Button Group for Heatmap Controls */
+    .button-group {
+      margin-top: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .button-group-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+  </style>
+  <!-- Note: Most CSS has been moved to /styles/main.css -->
+</head>
+<body>
+  <!-- Mobile Menu Toggle -->
+  <button class="mobile-menu-toggle" onclick="toggleMobileMenu()">☰</button>
+  <div class="mobile-overlay" id="mobile-overlay" onclick="toggleMobileMenu()"></div>
+  
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
+
+    <!-- Main Container -->
+    <div class="flex h-screen bg-[#F9FAFB] overflow-hidden">
+      <!-- Sidebar -->
+      <div id="sidebar" class="w-[280px] bg-white border-r border-gray-200 transition-all duration-300 ease-in-out relative z-50 flex flex-col h-full">
+        
+        <div class="p-5 flex-1 overflow-y-auto">
+          <!-- Logo Section -->
+          <div class="mb-6 flex justify-center">
+            <img src="assets/logo.png" alt="SafeStep" class="h-16 w-auto">
+      </div>
+      
+          <!-- Loading State -->
+          <div id="loading" class="text-center py-8 text-gray-500">
+        Loading crime data...
+      </div>
+
+          <!-- Main Content Container -->
+          <div id="members-container" style="display: none;" class="space-y-5">
+            <!-- Family Members Section -->
+        <div class="section">
+              <button 
+                onclick="toggleSection('family')"
+                class="w-full flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                <div class="flex items-center gap-2">
+                  <i data-lucide="users" class="w-4 h-4 text-gray-600" id="family-icon"></i>
+                  <span class="font-semibold text-sm text-gray-900">Family Members</span>
+                  <span class="text-xs text-gray-500" id="family-count">(0)</span>
+          </div>
+                <i data-lucide="chevron-down" id="family-arrow" class="w-4 h-4 text-gray-400 transition-transform"></i>
+              </button>
+          
+              <div id="family-content" class="mt-2 max-h-96 overflow-y-auto space-y-2">
+                <div class="empty-state text-center py-8 text-sm text-gray-400 italic">
+              Waiting for family members to share their location...
+            </div>
+          </div>
+        </div>
+
+            <!-- Checked Locations Section -->
+        <div class="section">
+              <button 
+                onclick="toggleSection('locations')"
+                class="w-full flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                <div class="flex items-center gap-2">
+                  <i data-lucide="map-pin" class="w-4 h-4 text-gray-600"></i>
+                  <span class="font-semibold text-sm text-gray-900">Checked Locations</span>
+                  <span class="text-xs text-gray-500" id="locations-count">(0)</span>
+          </div>
+                <i data-lucide="chevron-down" id="locations-arrow" class="w-4 h-4 text-gray-400 transition-transform"></i>
+              </button>
+              
+              <div id="locations-content" class="mt-2 space-y-2">
+                <div id="locations-list" class="space-y-2"></div>
+                <div id="empty-locations" class="text-center py-8 text-sm text-gray-400 italic">
+              Click map or search to check a location
+        </div>
+
+                <!-- Add Location Button -->
+                <button 
+                  id="add-location-btn" 
+                  onclick="toggleAddMode()"
+                  class="w-full mt-3 flex items-center justify-center gap-1.5 bg-primary text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
+                >
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                  <span>Add Location</span>
+          </button>
+          
+                <!-- Search Box -->
+                <div id="search-box" style="display: none;" class="mt-3 space-y-2">
+                  <input 
+                    type="text" 
+                    id="location-search" 
+                    placeholder="Enter address..."
+                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+                  >
+                  <div class="flex gap-2">
+                    <button 
+                      onclick="searchLocation()"
+                      class="flex-1 bg-primary text-white px-4 py-2 rounded-lg font-medium hover:bg-primary/90 transition-colors"
+                    >
+                      Search
+                    </button>
+                    <button 
+                      onclick="cancelAdd()"
+                      class="flex-1 bg-gray-200 text-gray-700 px-4 py-2 rounded-lg font-medium hover:bg-gray-300 transition-colors"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+          </div>
+          
+                <div id="map-click-hint" style="display: none;" class="text-xs text-gray-500 italic mt-2">
+            💡 Click anywhere on the map to check that location
+                </div>
+              </div>
+          </div>
+        </div>
+
+          <!-- Sidebar Footer Actions -->
+          <div class="mt-auto pt-5 border-t border-gray-200 space-y-2">
+            <!-- Invite Members Button -->
+            <button 
+              onclick="showFamilyModal()"
+              class="w-full flex items-center justify-center gap-2 bg-primary text-white px-4 py-2.5 rounded-lg font-medium hover:bg-primary/90 transition-colors"
+            >
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+              <span>Invite Members</span>
+        </button>
+
+            <!-- Sign Out Button -->
+            <button 
+              onclick="handleLogout()"
+              class="w-full flex items-center justify-center gap-2 bg-gray-200 text-gray-700 px-4 py-2.5 rounded-lg font-medium hover:bg-gray-300 transition-colors"
+            >
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+              <span>Sign Out</span>
+        </button>
+          </div>
+        </div>
+        
+        <!-- Sidebar Toggle Button (Bottom Outside) -->
+        <button 
+          id="sidebar-toggle" 
+          onclick="toggleSidebar()"
+          class="absolute bottom-6 -right-4 z-10 bg-white border border-gray-200 rounded-lg p-2 shadow-md hover:bg-gray-50 transition-all"
+          title="Collapse sidebar"
+        >
+          <i data-lucide="chevron-left" id="sidebar-toggle-icon" class="w-4 h-4 text-gray-600"></i>
+        </button>
+      </div>
+      
+      <!-- Sidebar Expand Button (Shown when collapsed, Bottom Outside) -->
+      <button 
+        id="sidebar-expand" 
+        onclick="toggleSidebar()"
+        class="absolute bottom-6 left-0 z-10 bg-white border border-gray-200 rounded-r-lg p-2 shadow-md hover:bg-gray-50 transition-all"
+        title="Expand sidebar"
+        style="display: none;"
+      >
+        <i data-lucide="chevron-right" class="w-4 h-4 text-gray-600"></i>
+      </button>
+
+      <!-- Map Area -->
+      <div id="map" class="flex-1 relative"></div>
+      
+      <!-- Floating Map Controls Panel -->
+      <div class="absolute bottom-6 right-6 z-40 bg-white rounded-xl shadow-lg border border-gray-200 p-3 space-y-2 animate-fade-in">
+        <div class="text-xs font-semibold text-gray-500 uppercase tracking-wide px-2 pb-2 border-b border-gray-100">
+          Map Controls
+          </div>
+
+        <!-- Crime Heatmap Toggle -->
+        <button 
+          id="heatmap-toggle" 
+          onclick="toggleHeatmap()"
+          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium text-gray-700"
+        >
+          <i data-lucide="flame" class="w-5 h-5 text-orange-500"></i>
+          <span class="flex-1 text-left">Crime Heatmap</span>
+          <div id="heatmap-switch" class="w-10 h-6 rounded-full bg-gray-200 relative">
+            <div class="absolute top-1 left-1 w-4 h-4 bg-white rounded-full"></div>
+          </div>
+        </button>
+        
+        <!-- Time-Based Risk Toggle -->
+        <button 
+          id="time-heatmap-toggle" 
+          onclick="toggleTimeBasedHeatmap()"
+          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium text-gray-700"
+        >
+          <i data-lucide="clock" class="w-5 h-5 text-warning"></i>
+          <span class="flex-1 text-left">Time-Risk Overlay</span>
+          <div id="time-heatmap-switch" class="w-10 h-6 rounded-full bg-gray-200 relative">
+            <div class="absolute top-1 left-1 w-4 h-4 bg-white rounded-full"></div>
+  </div>
+        </button>
+        
+        <!-- Pin All Crimes Toggle -->
+        <button 
+          id="pin-crimes-toggle" 
+          onclick="toggleCrimePins()"
+          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium text-gray-700"
+        >
+          <i data-lucide="map-pin" class="w-5 h-5 text-primary"></i>
+          <span class="flex-1 text-left">Show All Crimes</span>
+          <div id="pin-crimes-switch" class="w-10 h-6 rounded-full bg-gray-200 relative">
+            <div class="absolute top-1 left-1 w-4 h-4 bg-white rounded-full"></div>
+    </div>
+        </button>
+    </div>
+  </div>
+
+
+  <!-- Family Modal -->
+  <div class="modal-overlay" id="modal-overlay" onclick="closeFamilyModal()"></div>
+  <div class="modal" id="family-modal">
+    <div class="modal-header">
+      <h2>👥 My Family</h2>
+      <button class="modal-close" onclick="closeFamilyModal()">×</button>
+          </div>
+    <div class="modal-body">
+      <div class="family-code-section">
+        <h3>🔑 Your Family Code</h3>
+        <div class="code" id="modal-family-code">------</div>
+        <button onclick="copyFamilyCode()">📋 Copy Code</button>
+        </div>
+
+      <div class="modal-section">
+        <h3>Family Members (<span id="modal-member-count">0</span>)</h3>
+        <div id="modal-members-list">
+          <!-- Family members will be inserted here -->
+      </div>
+    </div>
+
+      <div class="modal-hint">
+        💡 <strong>Invite family members:</strong> Share your family code with them. They'll enter it when they create their account to join your circle.
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Maps API loaded in head -->
+  
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+    import { getAuth, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+    import { getDatabase, ref, set, get, onValue, update } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+
+    // Your actual Firebase config
+    const firebaseConfig = {
+      apiKey: "AIzaSyDyGphPTMLX6q1uVXVr7RBYkmU4WRLIi1s",
+      authDomain: "safestep-9756c.firebaseapp.com",
+      databaseURL: "https://safestep-9756c-default-rtdb.firebaseio.com",
+      projectId: "safestep-9756c",
+      storageBucket: "safestep-9756c.firebasestorage.app",
+      messagingSenderId: "1012843646509",
+      appId: "1:1012843646509:web:5e14122c3238ce7492b2a4",
+      measurementId: "G-Q29HR2433P"
+    };
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const database = getDatabase(app);
+
+    // Make globally available
+    window.firebaseAuth = auth;
+    window.firebaseDatabase = database;
+    window.firebaseSignOut = signOut;
+    window.firebaseRef = ref;
+    window.firebaseSet = set;
+    window.firebaseGet = get;
+    window.firebaseUpdate = update;
+    window.firebaseOnValue = onValue;
+    window.firebaseOnAuthStateChanged = onAuthStateChanged;
+
+    // Check for bypass flag
+    const urlParams = new URLSearchParams(window.location.search);
+    const bypassAuth = sessionStorage.getItem('bypassAuth') === 'true' || urlParams.get('bypass') === 'true';
+    
+    if (bypassAuth) {
+      console.log('🚀 Bypass mode enabled - skipping authentication');
+      // Create a mock user object for demo mode
+      window.currentUser = {
+        uid: 'demo-user-' + Date.now(),
+        email: 'demo@example.com',
+        displayName: 'Demo User',
+        photoURL: null
+      };
+      
+      // Show bypass indicator
+      console.log('⚠️ Running in DEMO MODE - Firebase features disabled');
+      
+      // Initialize the app without Firebase auth
+      setTimeout(() => {
+        if (window.initializeApp) {
+          window.initializeApp();
+        }
+      }, 500);
+    } else {
+      // Normal authentication flow
+      onAuthStateChanged(auth, (user) => {
+        if (!user) {
+          // Not logged in, redirect to auth page
+          console.log('❌ Not logged in, redirecting to auth page');
+          window.location.href = '/auth.html';
+        } else {
+          console.log('✅ User logged in:', user.email);
+          window.currentUser = user;
+          
+          // Initialize the app now that we're authenticated
+          if (window.initializeApp) {
+            window.initializeApp();
+          }
+        }
+      });
+    }
+  </script>
+  
+  <script>
+    // Utility functions are now in /scripts/utils.js
+
+    // Calculate risk score for a location using API
+    async function calculateRiskScoreElasticsearch(lat, lon, radiusMiles = 0.5) {
+      try {
+        // Try with default radius first
+        let response = await fetch(`/api/crimes-nearby?lat=${lat}&lon=${lon}&radius=${radiusMiles}`);
+        
+        if (!response.ok) {
+          throw new Error(`API returned ${response.status}: ${response.statusText}`);
+        }
+        
+        let data = await response.json();
+        
+        if (!data || !data.crimes) {
+          throw new Error('No crime data received from API');
+        }
+        
+        let nearbyIncidents = data.crimes;
+        console.log(`⚡ API returned ${nearbyIncidents.length} crimes within ${radiusMiles} miles of (${lat}, ${lon})`);
+        
+        // If no crimes found with default radius, try a larger radius (1 mile) to ensure we're not missing data
+        if (nearbyIncidents.length === 0) {
+          console.log(`📍 No crimes in ${radiusMiles} mile radius, trying 1 mile radius...`);
+          const largerRadius = 1.0;
+          response = await fetch(`/api/crimes-nearby?lat=${lat}&lon=${lon}&radius=${largerRadius}`);
+          if (response.ok) {
+            data = await response.json();
+            if (data && data.crimes) {
+              nearbyIncidents = data.crimes;
+              console.log(`⚡ Found ${nearbyIncidents.length} crimes within ${largerRadius} miles`);
+              radiusMiles = largerRadius; // Use larger radius for calculation
+            }
+          }
+          
+          if (nearbyIncidents.length === 0) {
+            console.log(`📍 No crimes found in ${largerRadius} mile radius - this appears to be a safe area`);
+          }
+        }
+        
+        return calculateRiskScoreFromIncidents(nearbyIncidents, radiusMiles);
+      } catch (error) {
+        console.error('❌ API query failed:', error);
+        throw error;
+      }
+    }
+
+    // Calculate risk score for a location (legacy method with all incidents)
+    function calculateRiskScore(lat, lon, incidents, radiusMiles = 0.5) {
+      const nearbyIncidents = incidents.filter(incident => {
+        if (!incident.latitude || !incident.longitude) return false;
+        const distance = getDistance(lat, lon, parseFloat(incident.latitude), parseFloat(incident.longitude));
+        return distance <= radiusMiles;
+      });
+      
+      return calculateRiskScoreFromIncidents(nearbyIncidents, radiusMiles);
+    }
+
+    // Core risk calculation and helper functions are now in /scripts/utils.js
+    // Map functions (initMap, createHeatmap, toggleHeatmap, etc.) are now in /scripts/map.js
+    // Map state (allCrimeData, heatmapEnabled, etc.) is managed in map.js
+
+    // Global state for checked locations
+    let isAddingLocation = false;
+    let checkedLocations = [];
+    let locationCircles = [];
+    let crimeData = null; // Store crime data globally
+    
+    // Map functions (loadCrimeDataForHeatmap, toggleHeatmap, filterCrimesByTime, toggleTimeBasedHeatmap, 
+    // refreshTimeBasedHeatmap, createTimeBasedHeatmap, createHeatmap, toggleCrimePins, createCrimePins, 
+    // removeCrimePins, toggleSidebar, toggleSection) are now in /scripts/map.js
+
+    // Store map click listener for removal
+    let mapClickListener = null;
+
+    // Toggle "add location" mode
+    function toggleAddMode() {
+      isAddingLocation = !isAddingLocation;
+      
+      const searchBox = document.getElementById('search-box');
+      const hint = document.getElementById('map-click-hint');
+      const btn = document.getElementById('add-location-btn');
+      
+      if (isAddingLocation) {
+        searchBox.style.display = 'block';
+        hint.style.display = 'block';
+        btn.textContent = '❌ Cancel';
+        btn.style.background = 'linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%)';
+        document.getElementById('map').style.cursor = 'crosshair';
+        if (map) {
+          mapClickListener = google.maps.event.addListener(map, 'click', onMapClick);
+        }
+      } else {
+        cancelAdd();
+      }
+    }
+
+    // Cancel adding location
+    function cancelAdd() {
+      isAddingLocation = false;
+      document.getElementById('search-box').style.display = 'none';
+      document.getElementById('map-click-hint').style.display = 'none';
+      
+      const input = document.getElementById('location-search');
+      input.value = '';
+      input.disabled = false; // Re-enable input for next search
+      
+      const btn = document.getElementById('add-location-btn');
+      btn.textContent = '📍 Check New Location';
+      btn.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+      
+      document.getElementById('map').style.cursor = '';
+      if (mapClickListener) {
+        google.maps.event.removeListener(mapClickListener);
+        mapClickListener = null;
+      }
+    }
+
+    // Handle map click
+    function onMapClick(e) {
+      if (!isAddingLocation || !e.latLng) return;
+      
+      const lat = e.latLng.lat();
+      const lon = e.latLng.lng();
+      
+      addCheckedLocation({
+        name: `Location ${checkedLocations.length + 1}`,
+        lat: lat,
+        lon: lon
+      });
+      
+      cancelAdd();
+    }
+
+    // Add a checked location
+    async function addCheckedLocation(location) {
+      try {
+        console.log(`🔍 Checking location: ${location.name} at (${location.lat}, ${location.lon})`);
+        
+        // Always use the /api/crimes-nearby endpoint which gets ALL crimes (not time-filtered)
+        // This ensures we use the same data as the crime heatmap, not time-based filtered data
+        const risk = await calculateRiskScoreElasticsearch(location.lat, location.lon);
+        const riskLevel = getRiskLevel(risk.score);
+        
+        console.log(`⚡ Risk calculation result: ${risk.score} score, ${risk.totalIncidents} incidents - ${riskLevel.level}`);
+        console.log(`   Breakdown: ${risk.violentCrimes} violent, ${risk.propertyCrimes} property, ${risk.otherCrimes} other`);
+        
+        // Warn if no crimes found in a supported city
+        if (risk.totalIncidents === 0 && risk.score === 0) {
+          const currentCity = detectCity(location.lat, location.lon);
+          if (currentCity) {
+            console.warn(`⚠️ No crimes found near ${location.name} in ${currentCity}. This might be a safe area.`);
+          } else {
+            console.warn(`⚠️ No crimes found - location may be outside supported cities (SF, LA, NYC)`);
+          }
+        }
+        
+        addLocationToMap(location, risk, riskLevel);
+        
+      } catch (error) {
+        console.error('❌ Risk calculation failed:', error.message);
+        
+        // Fallback: Use /api/crimes-nearby with a larger radius as last resort
+        try {
+          console.log('🔄 Trying fallback with larger radius...');
+          const risk = await calculateRiskScoreElasticsearch(location.lat, location.lon, 1.0);
+        const riskLevel = getRiskLevel(risk.score);
+        
+          console.log(`🔄 Fallback result: ${risk.score} score, ${risk.totalIncidents} incidents - ${riskLevel.level}`);
+        addLocationToMap(location, risk, riskLevel);
+        } catch (fallbackError) {
+          console.error('❌ All methods failed:', fallbackError);
+          showToast('Failed to calculate risk score. Please ensure crime data is loaded.', 'error');
+        }
+      }
+    }
+
+    function addLocationToMap(location, risk, riskLevel) {
+      // Add to array
+      const newLocation = {
+        id: Date.now(),
+        name: location.name,
+        lat: location.lat,
+        lon: location.lon,
+        risk: risk,
+        riskLevel: riskLevel
+      };
+      
+      checkedLocations.push(newLocation);
+      
+      // Draw circle on map (0.5 mile = 804.67 meters)
+      const circle = new google.maps.Circle({
+        strokeColor: riskLevel.color,
+        strokeOpacity: 0.5,
+        strokeWeight: 2,
+        fillColor: riskLevel.color,
+        fillOpacity: 0.25,
+        map: map,
+        center: { lat: location.lat, lng: location.lon },
+        radius: 804.67
+      });
+      
+      // Create custom marker icon
+      const markerIcon = {
+        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+          <svg width="30" height="30" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="15" cy="15" r="13" fill="url(#grad)" stroke="white" stroke-width="3"/>
+            <text x="15" y="20" font-size="16" text-anchor="middle">📍</text>
+            <defs>
+              <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" style="stop-color:#1e3c72"/>
+                <stop offset="100%" style="stop-color:#2a5298"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        `),
+        scaledSize: new google.maps.Size(30, 30),
+        anchor: new google.maps.Point(15, 15)
+      };
+      
+      // Add pin marker
+      const marker = new google.maps.Marker({
+        position: { lat: location.lat, lng: location.lon },
+        map: map,
+        icon: markerIcon,
+        title: location.name
+      });
+      
+      // Create info window
+      const infoWindow = new google.maps.InfoWindow({
+        content: `<b>${location.name}</b><br>Risk: ${risk.score} - ${riskLevel.level} ${riskLevel.emoji}`
+      });
+      
+        marker.addListener('click', () => {
+          infoWindow.open(map, marker);
+          // Center map on marker when clicked
+          map.setCenter({ lat: location.lat, lng: location.lon });
+          map.setZoom(14);
+        });
+        
+        locationCircles.push({ id: newLocation.id, circle, marker, infoWindow });
+      
+      // Update UI
+      renderLocations();
+      updateLocationCount();
+      
+      // Expand locations section if collapsed
+      const locationsContent = document.getElementById('locations-content');
+      locationsContent.classList.remove('max-h-0', 'opacity-0', 'overflow-hidden');
+      const locationsArrow = document.getElementById('locations-arrow');
+      if (locationsArrow) locationsArrow.classList.remove('rotate-180');
+    }
+
+    // Remove a checked location
+    function removeLocation(id) {
+      checkedLocations = checkedLocations.filter(loc => loc.id !== id);
+      
+      const mapItem = locationCircles.find(item => item.id === id);
+      if (mapItem) {
+        if (mapItem.circle) mapItem.circle.setMap(null);
+        if (mapItem.marker) mapItem.marker.setMap(null);
+        if (mapItem.infoWindow) mapItem.infoWindow.close();
+      }
+      locationCircles = locationCircles.filter(item => item.id !== id);
+      
+      renderLocations();
+      updateLocationCount();
+    }
+
+    // Render location cards in sidebar (pill-style with Tailwind)
+    function renderLocations() {
+      const container = document.getElementById('locations-list');
+      const emptyState = document.getElementById('empty-locations');
+      
+      if (checkedLocations.length === 0) {
+        container.innerHTML = '';
+        emptyState.style.display = 'block';
+        return;
+      }
+      
+      emptyState.style.display = 'none';
+      
+      container.innerHTML = checkedLocations.map(loc => {
+        // Determine risk dot color
+        const riskLevel = loc.riskLevel.level || 'MINIMAL';
+        let dotColor = 'bg-gray-400';
+        let textColor = 'text-gray-600';
+        
+        if (riskLevel.includes('EXTREME') || riskLevel.includes('VERY HIGH')) {
+          dotColor = 'bg-danger danger-dot';
+          textColor = 'text-danger';
+        } else if (riskLevel.includes('HIGH')) {
+          dotColor = 'bg-warning';
+          textColor = 'text-warning';
+        } else if (riskLevel.includes('MODERATE')) {
+          dotColor = 'bg-warning';
+          textColor = 'text-warning';
+        } else if (riskLevel.includes('LOW')) {
+          dotColor = 'bg-safe';
+          textColor = 'text-safe';
+        } else {
+          dotColor = 'bg-safe';
+          textColor = 'text-safe';
+        }
+        
+        return `
+        <div 
+          onclick="centerMapOnLocation(${loc.id})" 
+          class="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg hover:border-primary hover:shadow-sm transition-all cursor-pointer group animate-fade-in"
+        >
+          <div class="flex items-center gap-3 flex-1 min-w-0">
+            <div class="${dotColor} w-2 h-2 rounded-full flex-shrink-0"></div>
+            <span 
+              class="font-medium text-sm text-gray-900 truncate flex-1"
+              onclick="event.stopPropagation(); editLocationName(${loc.id})"
+              id="loc-name-${loc.id}"
+            >${loc.name}</span>
+            <span class="text-xs ${textColor} font-medium">${riskLevel}</span>
+            </div>
+          <button 
+            onclick="event.stopPropagation(); removeLocation(${loc.id})"
+            class="ml-2 opacity-0 group-hover:opacity-100 p-1.5 hover:bg-red-50 rounded transition-all"
+            title="Remove"
+          >
+            <i data-lucide="x" class="w-4 h-4 text-gray-400 hover:text-danger"></i>
+          </button>
+          </div>
+      `;
+      }).join('');
+      
+      // Initialize icons
+      if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+      }
+    }
+
+    // Edit location name (inline)
+    function editLocationName(id) {
+      const location = checkedLocations.find(loc => loc.id === id);
+      if (!location) return;
+      
+      const nameElement = document.getElementById(`loc-name-${id}`);
+      const currentName = location.name;
+      
+      // Replace with input field
+      nameElement.outerHTML = `<input type="text" 
+        class="location-name-input" 
+        id="loc-name-input-${id}" 
+        value="${currentName}" 
+        onblur="saveLocationName(${id})" 
+        onkeypress="if(event.key==='Enter') saveLocationName(${id})">`;
+      
+      // Focus and select the input
+      const input = document.getElementById(`loc-name-input-${id}`);
+      input.focus();
+      input.select();
+    }
+
+    // Save location name
+    function saveLocationName(id) {
+      const input = document.getElementById(`loc-name-input-${id}`);
+      if (!input) return;
+      
+      const newName = input.value.trim() || `Location ${checkedLocations.findIndex(l => l.id === id) + 1}`;
+      
+      // Update in array
+      const location = checkedLocations.find(loc => loc.id === id);
+      if (location) {
+        location.name = newName;
+        
+        // Update map info window content
+        const mapItem = locationCircles.find(item => item.id === id);
+        if (mapItem && mapItem.infoWindow) {
+          mapItem.infoWindow.setContent(
+            `<b>${newName}</b><br>Risk: ${location.risk.score} - ${location.riskLevel.level} ${location.riskLevel.emoji}`
+          );
+        }
+        // Update marker title
+        if (mapItem && mapItem.marker) {
+          mapItem.marker.setTitle(newName);
+        }
+      }
+      
+      // Re-render
+      renderLocations();
+    }
+
+    // Update location count
+    function updateLocationCount() {
+      document.getElementById('locations-count').textContent = `(${checkedLocations.length})`;
+    }
+
+    // Center map on a checked location (without showing risk info)
+    function centerMapOnLocation(id) {
+      const location = checkedLocations.find(loc => loc.id === id);
+      if (!location || !map) return;
+      
+      map.setCenter({ lat: location.lat, lng: location.lon });
+      map.setZoom(14);
+      
+      // Note: We intentionally do NOT open the info window here
+    }
+
+    // Center map on a family member (without showing risk info)
+    function centerMapOnFamilyMember(userId) {
+      if (!map || !userMarkers[userId]) return;
+      
+      const marker = userMarkers[userId].marker;
+      if (!marker) return;
+      
+      const position = marker.getPosition();
+      map.setCenter(position);
+      map.setZoom(14);
+      
+      // Note: We intentionally do NOT open the info window here
+    }
+
+    // Search location by address
+    function searchLocation() {
+      const input = document.getElementById('location-search');
+      const query = input.value.trim();
+      
+      if (!query) {
+        alert('Please enter an address');
+        return;
+      }
+      
+      const originalValue = input.value;
+      input.disabled = true;
+      input.value = 'Searching...';
+      
+      // Use Google Geocoding API - use address as-is (no city restriction)
+      const geocoder = new google.maps.Geocoder();
+      geocoder.geocode({ address: query }, (results, status) => {
+        // Always re-enable input (even if search succeeds, user might want to add another)
+        input.disabled = false;
+        
+        if (status === 'OK' && results && results.length > 0) {
+          const result = results[0];
+          const location = result.geometry.location;
+          addCheckedLocation({
+            name: query,
+            lat: location.lat(),
+            lon: location.lng()
+          });
+          
+          map.setCenter(location);
+          map.setZoom(14);
+          
+          // Clear input but keep search box visible for next location
+          input.value = '';
+          // Don't call cancelAdd() - let user add more locations if they want
+        } else {
+          alert('Location not found. Try clicking on the map instead.');
+          input.value = originalValue;
+        }
+      });
+      
+      // Note: Google Geocoding API errors are handled in the callback status check above
+    }
+
+    // No hardcoded coordinates - all locations come from Firebase real-time database
+
+    // Global state for tracking users and markers
+    let userMarkers = {}; // Store markers for each user
+    let userCircles = {}; // Store risk circles for each user
+
+    // Global state for family
+    let currentFamilyData = null;
+
+    // Logout function
+    function handleLogout() {
+      const bypassAuth = sessionStorage.getItem('bypassAuth') === 'true' || new URLSearchParams(window.location.search).get('bypass') === 'true';
+      
+      if (bypassAuth) {
+        // In demo mode, just clear session
+        if (confirm('Are you sure you want to sign out?')) {
+          sessionStorage.removeItem('bypassAuth');
+          window.location.href = '/auth.html';
+        }
+      } else {
+        // Normal Firebase logout
+        if (confirm('Are you sure you want to sign out?')) {
+        window.firebaseSignOut(window.firebaseAuth).then(() => {
+          console.log('✅ Logged out');
+          window.location.href = '/auth.html';
+          }).catch((error) => {
+            console.error('Logout error:', error);
+            alert('Error signing out. Please try again.');
+        });
+        }
+      }
+    }
+
+    // Show family modal
+    async function showFamilyModal() {
+      document.getElementById('modal-overlay').style.display = 'block';
+      document.getElementById('family-modal').style.display = 'block';
+      
+      // Load family data
+      if (currentFamilyData) {
+        await loadFamilyModalData();
+      }
+    }
+
+    // Close family modal
+    function closeFamilyModal() {
+      document.getElementById('modal-overlay').style.display = 'none';
+      document.getElementById('family-modal').style.display = 'none';
+    }
+
+    // Load family data into modal
+    async function loadFamilyModalData() {
+      try {
+        const user = window.currentUser;
+        
+        // Get user's family ID
+        const userSnapshot = await window.firebaseGet(window.firebaseRef(window.firebaseDatabase, 'users/' + user.uid));
+        const familyId = userSnapshot.val().familyId;
+        
+        // Get family data
+        const familySnapshot = await window.firebaseGet(window.firebaseRef(window.firebaseDatabase, 'families/' + familyId));
+        const familyData = familySnapshot.val();
+        
+        if (familyData) {
+          // Show family code
+          document.getElementById('modal-family-code').textContent = familyData.code;
+          
+          // Get family member details
+          const memberIds = Object.keys(familyData.members);
+          const memberPromises = memberIds.map(id => 
+            window.firebaseGet(window.firebaseRef(window.firebaseDatabase, 'users/' + id))
+          );
+          
+          const memberSnapshots = await Promise.all(memberPromises);
+          const members = memberSnapshots.map((snap, idx) => ({
+            id: memberIds[idx],
+            ...snap.val()
+          }));
+          
+          // Update member count
+          document.getElementById('modal-member-count').textContent = members.length;
+          
+          // Render member list
+          const membersList = document.getElementById('modal-members-list');
+          membersList.innerHTML = members.map(member => `
+            <div class="family-member-item">
+              <div class="icon">${member.id === user.uid ? '📍' : '👤'}</div>
+              <div class="info">
+                <div class="name">${member.name || member.email}${member.id === user.uid ? ' (You)' : ''}</div>
+                <div class="status">${member.email}</div>
+              </div>
+            </div>
+          `).join('');
+        }
+      } catch (error) {
+        console.error('Error loading family data:', error);
+      }
+    }
+
+    function copyFamilyCode() {
+      const code = document.getElementById('modal-family-code').textContent;
+      navigator.clipboard.writeText(code).then(() => {
+        const btn = event.target;
+        const originalText = btn.textContent;
+        btn.textContent = '✓ Copied!';
+        setTimeout(() => {
+          btn.textContent = originalText;
+        }, 2000);
+      });
+    }
+
+    // Copy code from sidebar
+    function copyCodeFromSidebar() {
+      const code = document.getElementById('family-code-display').textContent;
+      navigator.clipboard.writeText(code).then(() => {
+        const originalText = document.getElementById('family-code-display').textContent;
+        document.getElementById('family-code-display').textContent = '✓ Copied!';
+        setTimeout(() => {
+          document.getElementById('family-code-display').textContent = originalText;
+        }, 1500);
+      });
+    }
+
+    // Start tracking current user's location
+    function startLocationTracking() {
+      if (!('geolocation' in navigator)) {
+        alert('Geolocation is not supported by your browser');
+        return;
+      }
+
+      const updateLocation = () => {
+        navigator.geolocation.getCurrentPosition(
+          async (position) => {
+            const lat = position.coords.latitude;
+            const lon = position.coords.longitude;
+            const user = window.currentUser;
+
+            console.log(`📍 Location updated: (${lat}, ${lon})`);
+
+            // Get location name via reverse geocoding
+            let locationName = 'Unknown Location';
+            try {
+              // Use Google Reverse Geocoding
+              const geocoder = new google.maps.Geocoder();
+              const latlng = { lat: lat, lng: lon };
+              
+              await new Promise((resolve, reject) => {
+                geocoder.geocode({ location: latlng }, (results, status) => {
+                  if (status === 'OK' && results && results.length > 0) {
+                    // Extract neighborhood/city from address components
+                    let neighborhood = '';
+                    let city = 'San Francisco';
+                    
+                    for (const component of results[0].address_components) {
+                      if (component.types.includes('neighborhood') || component.types.includes('sublocality')) {
+                        neighborhood = component.long_name;
+                      }
+                      if (component.types.includes('locality')) {
+                        city = component.long_name;
+                      }
+                    }
+                    
+                    if (neighborhood) {
+                      locationName = `${neighborhood}, ${city}`;
+                    } else {
+                      locationName = city;
+                    }
+                  }
+                  resolve();
+                });
+              })
+              
+              console.log(`📍 Location name: ${locationName}`);
+            } catch (error) {
+              console.log('⚠️ Could not get location name:', error);
+            }
+
+            // Calculate risk score for current location
+            try {
+              const risk = await calculateRiskScoreElasticsearch(lat, lon);
+              const riskLevel = getRiskLevel(risk.score);
+
+              // Check if bypass mode is enabled
+              const bypassAuth = sessionStorage.getItem('bypassAuth') === 'true' || new URLSearchParams(window.location.search).get('bypass') === 'true';
+              
+              if (!bypassAuth) {
+                // Update Firebase with new location and risk (only in normal mode)
+                await window.firebaseUpdate(window.firebaseRef(window.firebaseDatabase, 'locations/' + user.uid), {
+                  lat: lat,
+                  lon: lon,
+                  timestamp: Date.now(),
+                  name: user.displayName || user.email,
+                  locationName: locationName,
+                  riskScore: risk.score,
+                  riskLevel: riskLevel.level,
+                  riskColor: riskLevel.color,
+                  totalIncidents: risk.totalIncidents,
+                  violentCrimes: risk.violentCrimes,
+                  propertyCrimes: risk.propertyCrimes,
+                  avatar: user.photoURL || null
+                });
+
+                console.log(`✅ Location saved to Firebase with risk score: ${risk.score}`);
+              } else {
+                // In demo mode, just show location locally
+                console.log(`📍 Demo mode - Location: (${lat}, ${lon}), Risk: ${risk.score}`);
+                
+                // Update marker locally (without Firebase sync)
+                const locations = { [user.uid]: {
+                  lat: lat,
+                  lon: lon,
+                  timestamp: Date.now(),
+                  name: user.displayName || 'Demo User',
+                  locationName: locationName,
+                  riskScore: risk.score,
+                  riskLevel: riskLevel.level + ' ' + riskLevel.emoji,
+                  riskColor: riskLevel.color,
+                  totalIncidents: risk.totalIncidents,
+                  violentCrimes: risk.violentCrimes,
+                  propertyCrimes: risk.propertyCrimes
+                }};
+                updateAllUserMarkers(locations);
+              }
+            } catch (error) {
+              console.error('❌ Error updating location:', error);
+            }
+          },
+          (error) => {
+            console.error('❌ Geolocation error:', error);
+            if (error.code === error.PERMISSION_DENIED) {
+              alert('Please enable location access to use SafeStep');
+            }
+          },
+          {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 0
+          }
+        );
+      };
+
+      // Update location immediately
+      updateLocation();
+
+      // Then update every 30 seconds
+      setInterval(updateLocation, 30000);
+      
+      console.log('✅ Location tracking started (updates every 30 seconds)');
+    }
+
+    // Initialize app with Firebase real-time tracking
+    window.initializeApp = async function initializeApp() {
+      try {
+        // Check if bypass mode is enabled
+        const bypassAuth = sessionStorage.getItem('bypassAuth') === 'true' || new URLSearchParams(window.location.search).get('bypass') === 'true';
+        
+        if (bypassAuth) {
+          console.log('🚀 Initializing app in DEMO MODE (bypass enabled)...');
+          
+          const user = window.currentUser;
+          
+          // Initialize icons
+          if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+          }
+          
+          // Hide loading, show members container
+          document.getElementById('loading').style.display = 'none';
+          document.getElementById('members-container').style.display = 'block';
+          
+          // Load crime data for heatmap
+          loadCrimeDataForHeatmap();
+          
+          // Start location tracking (will work locally but won't sync to Firebase)
+          startLocationTracking();
+          
+          // Add hardcoded family member: Will Tjandra in Skid Row, Los Angeles
+          // Skid Row coordinates: 34.0444° N, 118.2404° W
+          const willTjandraLocation = {
+            lat: 34.0444,
+            lon: -118.2404,
+            timestamp: Date.now(),
+            name: 'Will Tjandra',
+            locationName: 'Skid Row, Los Angeles',
+            riskScore: 0, // Will be calculated
+            riskLevel: 'CALCULATING',
+            riskColor: '#999',
+            totalIncidents: 0,
+            violentCrimes: 0,
+            propertyCrimes: 0
+          };
+          
+          // Calculate risk score for Will's location
+          calculateRiskScoreElasticsearch(willTjandraLocation.lat, willTjandraLocation.lon)
+            .then(risk => {
+              const riskLevel = getRiskLevel(risk.score);
+              willTjandraLocation.riskScore = risk.score;
+              willTjandraLocation.riskLevel = riskLevel.level;
+              willTjandraLocation.riskColor = riskLevel.color;
+              willTjandraLocation.totalIncidents = risk.totalIncidents;
+              willTjandraLocation.violentCrimes = risk.violentCrimes;
+              willTjandraLocation.propertyCrimes = risk.propertyCrimes;
+              
+              // Add Will to the map and sidebar
+              const willUserId = 'will-tjandra-demo';
+              const locations = { [willUserId]: willTjandraLocation };
+              updateAllUserMarkers(locations);
+              
+              console.log('✅ Added demo family member: Will Tjandra at Skid Row, LA');
+            })
+            .catch(error => {
+              console.error('Error calculating risk for Will Tjandra:', error);
+              // Still add with default values
+              willTjandraLocation.riskScore = 25;
+              willTjandraLocation.riskLevel = 'HIGH';
+              willTjandraLocation.riskColor = '#FF4500';
+              
+              const willUserId = 'will-tjandra-demo';
+              const locations = { [willUserId]: willTjandraLocation };
+              updateAllUserMarkers(locations);
+            });
+          
+          console.log('✅ App initialized in DEMO MODE');
+          return;
+        }
+        
+        // Normal Firebase mode
+        console.log('🔄 Initializing app with Firebase...');
+
+        const user = window.currentUser;
+        
+        // Check if user has a family
+        const userSnapshot = await window.firebaseGet(window.firebaseRef(window.firebaseDatabase, 'users/' + user.uid));
+        const userData = userSnapshot.val();
+        
+        if (!userData || !userData.familyId) {
+          // No family, redirect to join-family page
+          console.log('⚠️ User has no family, redirecting...');
+          window.location.href = '/join-family.html';
+          return;
+        }
+
+        // Get family data
+        const familySnapshot = await window.firebaseGet(window.firebaseRef(window.firebaseDatabase, 'families/' + userData.familyId));
+        currentFamilyData = familySnapshot.val();
+        
+        if (!currentFamilyData) {
+          console.error('❌ Family data not found');
+          alert('Family not found. Please contact support.');
+          return;
+        }
+
+        console.log('✅ Family loaded:', currentFamilyData.code);
+        
+        // Initialize icons
+        if (typeof lucide !== 'undefined') {
+          lucide.createIcons();
+        }
+        
+        // Hide loading, show members container
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('members-container').style.display = 'block';
+
+        // Start tracking current user's location
+        startLocationTracking();
+
+        // Load crime data for heatmap
+        loadCrimeDataForHeatmap();
+
+        // Listen ONLY to family members' locations (privacy filter!)
+        const familyMemberIds = Object.keys(currentFamilyData.members);
+        console.log(`👥 Tracking ${familyMemberIds.length} family members:`, familyMemberIds);
+        
+        // Set up listener for each family member
+        familyMemberIds.forEach(memberId => {
+          const memberLocationRef = window.firebaseRef(window.firebaseDatabase, 'locations/' + memberId);
+          window.firebaseOnValue(memberLocationRef, (snapshot) => {
+            if (snapshot.exists()) {
+              const locationData = snapshot.val();
+              // Create a locations object with just this member
+              const locations = { [memberId]: locationData };
+              updateAllUserMarkers(locations);
+            }
+          });
+        });
+
+        console.log('✅ App initialized with family-filtered tracking');
+        
+        } catch (error) {
+        console.error('❌ Error initializing app:', error);
+        document.getElementById('loading').textContent = 'Error initializing app. Please refresh.';
+      }
+    }
+
+    // Update all user markers on the map
+    function updateAllUserMarkers(locations) {
+      const colors = ['#667eea', '#f5576c', '#56ab2f', '#ff9800', '#e91e63', '#9c27b0'];
+      let colorIndex = 0;
+
+      Object.keys(locations).forEach((userId) => {
+        const location = locations[userId];
+        const isCurrentUser = userId === window.currentUser.uid;
+        
+        // Skip if no coordinates
+        if (!location.lat || !location.lon) return;
+
+        // Get or assign color
+        if (!userMarkers[userId]) {
+          userMarkers[userId] = { color: colors[colorIndex % colors.length] };
+          colorIndex++;
+        }
+
+        const userColor = userMarkers[userId].color;
+        const riskColor = location.riskColor || '#999';
+
+        // Remove old marker and circle if they exist
+        if (userMarkers[userId].marker) {
+          userMarkers[userId].marker.setMap(null);
+        }
+        if (userCircles[userId]) {
+          userCircles[userId].setMap(null);
+        }
+        if (userMarkers[userId].infoWindow) {
+          userMarkers[userId].infoWindow.close();
+        }
+
+        // Create/update risk circle
+        const circle = new google.maps.Circle({
+          strokeColor: riskColor,
+          strokeOpacity: 0.5,
+          strokeWeight: 2,
+          fillColor: riskColor,
+          fillOpacity: 0.25,
+          map: map,
+          center: { lat: location.lat, lng: location.lon },
+          radius: 804.67 // 0.5 mile
+        });
+
+        userCircles[userId] = circle;
+
+        // Create custom marker icon with user color
+        const markerIcon = {
+          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+            <svg width="40" height="40" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="20" cy="20" r="18" fill="${userColor}" stroke="white" stroke-width="3"/>
+              <text x="20" y="26" font-size="20" text-anchor="middle">${isCurrentUser ? '🐶' : '👤'}</text>
+            </svg>
+          `),
+          scaledSize: new google.maps.Size(40, 40),
+          anchor: new google.maps.Point(20, 20)
+        };
+
+        // Create marker
+        const marker = new google.maps.Marker({
+          position: { lat: location.lat, lng: location.lon },
+          map: map,
+          icon: markerIcon,
+          title: location.name || 'Family Member'
+        });
+
+        // Create info window
+        const infoWindow = new google.maps.InfoWindow({
+          content: `
+            <b>${location.name || 'User'}${isCurrentUser ? ' (You)' : ''}</b><br>
+            Risk Score: ${location.riskScore || '?'}<br>
+            ${location.riskLevel || 'Unknown'}<br>
+            <small>Updated: ${new Date(location.timestamp).toLocaleTimeString()}</small>
+          `
+        });
+
+        marker.addListener('click', () => {
+          infoWindow.open(map, marker);
+          // Center map on marker when clicked
+          map.setCenter({ lat: location.lat, lng: location.lon });
+          map.setZoom(14);
+        });
+
+        userMarkers[userId].marker = marker;
+        userMarkers[userId].infoWindow = infoWindow;
+
+        // Update sidebar card if it exists
+        updateSidebarCard(userId, location, isCurrentUser);
+      });
+
+      // Center map on current user if this is first load
+      const currentLocation = locations[window.currentUser.uid];
+      if (currentLocation && currentLocation.lat && currentLocation.lon) {
+        if (!window.mapCentered) {
+          map.setCenter({ lat: currentLocation.lat, lng: currentLocation.lon });
+          map.setZoom(13);
+          window.mapCentered = true;
+        }
+      }
+    }
+
+    // Update sidebar card for a user
+    function updateSidebarCard(userId, location, isCurrentUser) {
+      const container = document.getElementById('family-content');
+      
+      // Remove empty state if it exists
+      const emptyState = container.querySelector('.empty-state');
+      if (emptyState) {
+        emptyState.remove();
+      }
+
+      let card = document.getElementById(`user-card-${userId}`);
+
+      if (!card) {
+        // Create new card
+        card = document.createElement('div');
+        card.id = `user-card-${userId}`;
+        card.className = 'member-card';
+        container.appendChild(card);
+      }
+
+      // Get risk color and apply it as gradient background
+      const riskColor = location.riskColor || '#999';
+      const lighterColor = adjustColorBrightness(riskColor, 40);
+      
+      // Apply gradient with risk colors
+      card.style.background = `linear-gradient(135deg, ${riskColor} 0%, ${lighterColor} 100%)`;
+      card.style.boxShadow = `0 4px 12px ${riskColor}66`;
+
+      // Apply demo-user class if this is a demo user
+      if (isCurrentUser && (window.currentUser?.email?.includes('demo') || window.currentUser?.displayName?.includes('Demo'))) {
+        card.classList.add('demo-user');
+        card.style.background = '#3b82f6';
+        card.style.boxShadow = '0 4px 12px rgba(59, 130, 246, 0.3)';
+      }
+
+      // Determine risk dot color
+      const riskLevel = location.riskLevel || 'LOW';
+      let dotColor = 'bg-safe';
+      let textColor = 'text-safe';
+      
+      if (riskLevel.includes('EXTREME') || riskLevel.includes('VERY HIGH')) {
+        dotColor = 'bg-danger danger-dot';
+        textColor = 'text-danger';
+      } else if (riskLevel.includes('HIGH')) {
+        dotColor = 'bg-warning';
+        textColor = 'text-warning';
+      } else if (riskLevel.includes('MODERATE')) {
+        dotColor = 'bg-warning';
+        textColor = 'text-warning';
+      }
+      
+      // Update card content with location name (compact Tailwind design)
+      const displayLocation = location.locationName || `Lat: ${location.lat.toFixed(4)}, Lon: ${location.lon.toFixed(4)}`;
+      const safeDisplayLocation = displayLocation.replace(/"/g, '&quot;');
+      
+      const isDemoUser = isCurrentUser && (window.currentUser?.email?.includes('demo') || window.currentUser?.displayName?.includes('Demo'));
+      
+      if (isDemoUser) {
+        card.className = 'p-4 bg-primary border border-primary rounded-lg hover:border-primary hover:shadow-sm transition-all cursor-pointer animate-fade-in';
+      } else {
+        card.className = 'p-4 bg-white border border-gray-200 rounded-lg hover:border-primary hover:shadow-sm transition-all cursor-pointer animate-fade-in';
+      }
+      
+      card.innerHTML = `
+        <div class="flex items-start gap-3">
+          <div class="w-12 h-12 rounded-full ${isDemoUser ? 'bg-white/20' : (isCurrentUser ? 'bg-primary/10' : 'bg-gray-100')} flex items-center justify-center flex-shrink-0">
+            ${location.avatar ? `<img src="${location.avatar}" alt="Avatar" class="w-full h-full rounded-full object-cover">` : `<i data-lucide="user" class="w-6 h-6 ${isDemoUser ? 'text-white' : 'text-gray-600'}"></i>`}
+        </div>
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold text-base ${isDemoUser ? 'text-white' : 'text-gray-900'} mb-1">${location.name}${isCurrentUser ? ' (You)' : ''}</div>
+            <div class="text-sm ${isDemoUser ? 'text-white' : 'text-gray-600'} flex items-center gap-1.5 mb-2">
+              <i data-lucide="map-pin" class="w-4 h-4 ${isDemoUser ? 'text-white' : 'text-gray-400'}"></i>
+              <span class="break-words">${displayLocation}</span>
+        </div>
+            <div class="flex items-center gap-2">
+              <div class="${dotColor} w-2.5 h-2.5 rounded-full"></div>
+              <span class="text-sm ${isDemoUser ? 'text-white' : textColor} font-medium">${riskLevel}</span>
+            </div>
+          </div>
+        </div>
+      `;
+      
+      // Initialize icons
+      if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+      }
+      
+      // Add click handler to center map on this family member (without showing risk info)
+      card.style.cursor = 'pointer';
+      card.onclick = function() {
+        centerMapOnFamilyMember(userId);
+      };
+
+      // Update family count
+      const userCards = container.querySelectorAll('.member-card');
+      document.getElementById('family-count').textContent = `(${userCards.length})`;
+    }
+
+    // Helper function to lighten/darken color
+    function adjustColorBrightness(color, percent) {
+      const num = parseInt(color.replace('#', ''), 16);
+      const amt = Math.round(2.55 * percent);
+      const R = (num >> 16) + amt;
+      const G = (num >> 8 & 0x00FF) + amt;
+      const B = (num & 0x0000FF) + amt;
+      return '#' + (0x1000000 + (R < 255 ? R < 1 ? 0 : R : 255) * 0x10000 +
+        (G < 255 ? G < 1 ? 0 : G : 255) * 0x100 +
+        (B < 255 ? B < 1 ? 0 : B : 255))
+        .toString(16).slice(1);
+    }
+
+
+    // App initialization is triggered by Firebase auth state change (see Firebase SDK script above)
+    
+    // Fallback: If no auth after 3 seconds, enable demo mode
+    setTimeout(() => {
+      if (!window.currentUser && !sessionStorage.getItem('bypassAuth')) {
+        console.log('⚠️ No auth detected, enabling demo mode...');
+        sessionStorage.setItem('bypassAuth', 'true');
+        window.currentUser = {
+          uid: 'demo-user-' + Date.now(),
+          email: 'demo@example.com',
+          displayName: 'Demo User',
+          photoURL: null
+        };
+        if (window.initializeApp) {
+          window.initializeApp();
+        }
+      }
+    }, 3000);
+  </script>
+</body>
+</html>
